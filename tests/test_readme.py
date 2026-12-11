@@ -8,7 +8,7 @@ README = Path(__file__).resolve().parents[1] / "README.md"
 
 
 def test_documented_python_outputs(tmp_path):
-    text = README.read_text(encoding="utf-8")
+    text = README.read_text(encoding="utf-8").split("## Command-line interface", 1)[0]
     examples = re.findall(r"~~~python\n(.*?)\n~~~\s*\n~~~text\n(.*?)\n~~~", text, re.S)
     assert len(examples) == 8
     for code, expected in examples:
