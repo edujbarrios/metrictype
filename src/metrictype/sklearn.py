@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from importlib import import_module
 from math import isfinite
 from numbers import Real
 from typing import Any, Iterable
@@ -13,23 +14,23 @@ from .registry import standard_registry
 
 def _backend() -> Any:
     try:
-        import sklearn
-        from sklearn import metrics
+        sklearn = import_module("sklearn")
+        metrics = import_module("sklearn.metrics")
     except ImportError as exc:
         raise ImportError("Install the optional adapter: pip install 'metrictype[sklearn]'") from exc
     return sklearn.__version__, metrics
 
 
-def _binary_values(values: Iterable[Real]) -> list[int]:
+def _binary_values(values: Iterable[Any]) -> list[int]:
     labels = []
     for value in values:
         if not isinstance(value, Real) or value not in (0, 1):
             raise ValueError("Targets must be a one-dimensional sequence of binary labels (0 or 1)")
-        labels.append(int(value))
+        labels.append(1 if value == 1 else 0)
     return labels
 
 
-def _probability(value: Real) -> float:
+def _probability(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError("Probabilities and threshold must be real numbers")
     result = float(value)
@@ -39,11 +40,11 @@ def _probability(value: Real) -> float:
 
 
 def evaluate_binary(
-    y_true: Iterable[Real],
-    probabilities: Iterable[Real],
+    y_true: Iterable[Any],
+    probabilities: Iterable[Any],
     *,
     context: MetricContext,
-    threshold: Real = 0.5,
+    threshold: float = 0.5,
     zero_division: int = 0,
     sample_ids: Iterable[str] | None = None,
     fingerprint_targets: bool = False,

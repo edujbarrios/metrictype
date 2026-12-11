@@ -99,15 +99,10 @@ def test_bad_inputs(y, s):
 
 
 def test_missing_backend(monkeypatch):
-    import builtins
-    original = builtins.__import__
+    def blocked(name):
+        raise ImportError("missing")
 
-    def blocked(name, *args, **kwargs):
-        if name == "sklearn":
-            raise ImportError("missing")
-        return original(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", blocked)
+    monkeypatch.setattr(adapter, "import_module", blocked)
     with pytest.raises(ImportError, match="metrictype"):
         adapter._backend()
 
