@@ -119,7 +119,8 @@ def compare(left: Metric, right: Metric, policy: CompatibilityPolicy | None = No
             if key in policy.allowed_context_differences and ContextState.NOT_APPLICABLE not in (a[key], b[key]):
                 conditional.append(Diagnostic("CONTEXT_DIFFERENCE_ACKNOWLEDGED", key, f"{a[key]} vs {b[key]} under {policy.name}"))
             else:
-                incompatible.append(Diagnostic("CONTEXT_MISMATCH", key, f"{a[key]} vs {b[key]}"))
+                code = "CAPTURED_EVALUATION_CHANGED" if key.startswith("capture.") else "CONTEXT_MISMATCH"
+                incompatible.append(Diagnostic(code, key, f"{a[key]} vs {b[key]}"))
     diagnostics = tuple(incompatible + unknown + conditional + converted)
     if incompatible:
         status = Status.INCOMPATIBLE

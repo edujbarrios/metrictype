@@ -27,6 +27,7 @@ _RULES: dict[str, tuple[Severity, str]] = {
     "UNIT_INCOMPATIBLE": (Severity.ERROR, "Use compatible units or separate the measurements."),
     "CONVERSION_REQUIRED": (Severity.INFO, "Convert explicitly before reporting a numerical change."),
     "UNSUPPORTED_OPERATION": (Severity.ERROR, "Use an operation supported by the measurement scale."),
+    "CAPTURED_EVALUATION_CHANGED": (Severity.ERROR, "Review the captured evaluation change before attributing differences to the model."),
     "CONTEXT_MISMATCH": (Severity.ERROR, "Align measurement context or use a justified comparison policy."),
     "CONTEXT_MISSING_OR_UNKNOWN": (Severity.WARNING, "Record the missing measurement context."),
     "REQUIRED_CONTEXT_MISSING": (Severity.WARNING, "Record the required measurement context."),

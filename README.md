@@ -1,106 +1,77 @@
 # MetricType
 
-**A linter for numerical results.**
+**Detect when your metrics change meaning, not just value.**
 
-Ruff checks your Python code. MetricType checks the meaning of the numbers that code produces.
+A model's accuracy improves from 75% to 100%. Same model scores, same targets, same metric name. Was the model improved, or did an evaluation setting change?
 
-A model reports F1 = 0.92 yesterday and F1 = 0.96 today. The numbers look better, but yesterday used macro F1 and today used weighted F1. The subtraction is valid Python; the conclusion is not justified.
+MetricType captures supported evaluation settings at calculation time and checks for semantic drift between runs. Its first automatic adapter covers binary probability classification with scikit-learn.
 
-MetricType catches declared semantic mismatches, missing measurement context and incompatible units **before results reach dashboards, reports or CI decisions**.
+## Quickstart
 
-| Results | What MetricType detects |
-| --- | --- |
-| Macro F1 vs weighted F1 | Different aggregation |
-| Test accuracy vs validation accuracy | Different evaluation split |
-| p95 latency in ms vs seconds | Unit conversion required |
-| Revenue in EUR vs USD | Incompatible currencies |
-
-## Try it in 30 seconds
-
-Python 3.10+. No runtime dependencies. Apache-2.0.
+Python 3.10+. Apache-2.0. The core has no runtime dependencies; scikit-learn is optional.
 
 ~~~bash
 git clone https://github.com/edujbarrios/metrictype.git
 cd metrictype
-pip install -e .
-metrictype lint examples/lint/candidate.json --baseline examples/lint/baseline.json
+pip install -e ".[sklearn]"
+python examples/captured_drift.py
 ~~~
-
-~~~text
-comparison/f1: ERROR [AGGREGATION_MISMATCH] aggregation: macro vs weighted
-  Hint: Recompute both values with the same aggregation.
-2 metrics checked; 1 errors, 0 warnings, 0 info
-~~~
-
-Exit status 1: the candidate report fails semantic linting. The accuracy comparison passes; only the problematic metric is reported.
-
-## How it works
-
-Export your existing metrics with explicit metadata. For common metrics, the built-in registry provides domain constraints and required context. Shared metadata can be declared once for a whole report.
-
-~~~json
-{
-  "format": "metrictype-results-v1",
-  "context": {
-    "dataset": "benchmark",
-    "dataset_version": "1",
-    "split": "test",
-    "protocol": "v1"
-  },
-  "metrics": {
-    "f1": {
-      "name": "f1_score",
-      "aggregation": "macro",
-      "unit": "ratio",
-      "value": "0.92"
-    }
-  }
-}
-~~~
-
-Lint a single file, compare with a baseline, or enforce a reusable contract:
-
-~~~bash
-metrictype lint results.json
-metrictype lint results.json --baseline baseline.json
-metrictype lint results.json --contract contract.json --format github
-~~~
-
-Errors and warnings fail by default; informational conversion notices do not. Use --fail-on error to allow warnings explicitly, or --format json for automation.
-
-## Python API
 
 ~~~python
-from metrictype import Metric, MetricContext, standard_registry
+from metrictype import MetricContext
+from metrictype.sklearn import evaluate_binary
 
-registry = standard_registry()
-context = MetricContext(environment="prod", protocol="load-test-v1",
-                        time_window="same-window")
-latency = registry.get("latency", aggregation="p95")
-baseline = Metric(250, latency, context)
-candidate = Metric(200, latency, context).convert("s")
+context = MetricContext(
+    dataset="demo", dataset_version="1", split="test", protocol="binary-v1"
+)
+targets = [0, 0, 1, 1]
+scores = [0.1, 0.6, 0.7, 0.9]
 
-print(baseline.compare(candidate).status.value)
-print(f"Change: {baseline.relative_change(candidate).value * 100}%")
+before = evaluate_binary(targets, scores, context=context)
+after = evaluate_binary(targets, scores, context=context, threshold=0.65)
+
+print(f"Accuracy: {float(before['accuracy'].value):.2f} -> {float(after['accuracy'].value):.2f}")
+print(before["accuracy"].compare(after["accuracy"]).explain())
 ~~~
 
 ~~~text
-CONVERTIBLE
-Change: -20%
+Accuracy: 0.75 -> 1.00
+INCOMPATIBLE
+[CAPTURED_EVALUATION_CHANGED] capture.threshold: 0.5 vs 0.65
 ~~~
 
-The API also supports named metric collections, custom definitions, semantic contracts, exact rational arithmetic, percentage-point changes and conservative pooling of arithmetic means.
+The adapter applies the threshold itself and calls scikit-learn. The threshold is captured from the operation, not separately entered as comparison metadata. Here the apparent improvement is entirely explained by the threshold change, because the input scores and targets are identical.
 
-## Where it fits
+## What it captures today
 
-scikit-learn, PyTorch, pandas, SQL and monitoring tools produce the numbers. MetricType acts as a semantic quality gate between those results and downstream consumers. It does not replace metric calculation or tracking libraries.
+- Effective classification threshold and comparison operator.
+- scikit-learn version, metric function and positive class.
+- Undefined-metric handling, normalization and sample count.
+- Optional order-sensitive digests of sample IDs and targets.
 
-- [Lint rules, compact format and CI guide](https://github.com/edujbarrios/metrictype/blob/main/docs/lint.md)
-- [More Python examples and outputs](https://github.com/edujbarrios/metrictype/blob/main/docs/examples.md)
+Changed predictions alone are not considered semantic drift. Changes in captured evaluation settings require review before reporting improvements.
+
+## Use it as a CI quality gate
+
+Save captured collections using to_json() and compare artifacts from different runs:
+
+~~~bash
+python examples/captured_drift.py --output reports
+metrictype lint reports/candidate.json --baseline reports/baseline.json --format github
+~~~
+
+The same linter accepts manually typed numerical results from other tools. It reports incompatible units, aggregation, missing context and contract violations, with actionable diagnostics and JSON output.
+
+## Scope
+
+MetricType does not automatically trace arbitrary Python code. Dataset identity, split and external preprocessing remain caller declarations; the current adapter cannot discover hidden upstream changes. It supports binary 0/1 targets, class-1 probabilities, and unweighted accuracy, precision, recall and F1. No predictions or raw targets are stored; optional hashes may still be sensitive.
+
+- [Capture guide and limitations](https://github.com/edujbarrios/metrictype/blob/main/docs/capture.md)
+- [Lint rules and CI](https://github.com/edujbarrios/metrictype/blob/main/docs/lint.md)
+- [Python examples and outputs](https://github.com/edujbarrios/metrictype/blob/main/docs/examples.md)
 - [Collections, contracts and pandas](https://github.com/edujbarrios/metrictype/blob/main/docs/collections.md)
 - [Semantic specification](https://github.com/edujbarrios/metrictype/blob/main/docs/specification.md)
-- [Prior art](https://github.com/edujbarrios/metrictype/blob/main/docs/prior-art.md)
 
-MetricType checks declared semantics, not the truth of measurements. It cannot infer missing methodology from bare numbers or prove statistical significance. Version 0.1.0 is under development; not yet published to PyPI.
+Version 0.1.0 is under development; not published to PyPI.
 
 Apache-2.0 · [Eduardo J. Barrios](https://www.edujbarrios.com/) · [@edujbarrios](https://github.com/edujbarrios)

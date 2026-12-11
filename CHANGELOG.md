@@ -9,3 +9,5 @@ Initial semantic model, compatibility policies, exact conversions, arithmetic di
 - Ship collection and contract JSON schemas; preserve exact, dependency-free arithmetic.
 
 - Add a dedicated result linter, compact registry-based JSON reports, actionable findings, baseline/contract checks and GitHub workflow annotations.
+
+- Add optional scikit-learn binary evaluation capture, explicit drift diagnostics, optional sample-ID/target digests and a reproducible threshold-drift demonstration.

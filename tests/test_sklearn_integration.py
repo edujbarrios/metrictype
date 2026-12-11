@@ -1,0 +1,54 @@
+"""Exercise the actual optional dependency, not just the adapter stub."""
+from fractions import Fraction
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+import pytest
+
+from metrictype import MetricContext, lint
+from metrictype.sklearn import evaluate_binary
+
+sklearn = pytest.importorskip("sklearn")
+from sklearn import metrics  # noqa: E402
+import numpy as np  # noqa: E402
+
+
+def test_real_sklearn_capture():
+    context = MetricContext(dataset="demo", dataset_version="1", split="test", protocol="v1")
+    y = np.array([0, 0, 1, 1])
+    scores = np.array([.1, .6, .7, .9])
+    baseline = evaluate_binary(y, scores, context=context)
+    candidate = evaluate_binary(y, scores, context=context, threshold=.65)
+    assert baseline["accuracy"].value == Fraction(3, 4)
+    assert candidate["accuracy"].value == 1
+    assert float(baseline["f1"].value) == metrics.f1_score(y, scores >= .5, zero_division=0)
+    assert float(baseline["precision"].value) == metrics.precision_score(y, scores >= .5, zero_division=0)
+    assert float(baseline["recall"].value) == metrics.recall_score(y, scores >= .5, zero_division=0)
+    assert baseline["accuracy"].context.to_dict()["capture.library_version"] == sklearn.__version__
+    assert lint(candidate, baseline=baseline).counts()["error"] == 4
+
+
+def test_real_zero_division():
+    ctx = MetricContext(dataset="demo", dataset_version="1", split="test", protocol="v1")
+    a = evaluate_binary([0, 0], [.1, .2], context=ctx, zero_division=0)
+    b = evaluate_binary([0, 0], [.1, .2], context=ctx, zero_division=1)
+    assert a["f1"].value == 0
+    assert b["f1"].value == 1
+    assert lint(b, baseline=a).counts()["error"] == 3
+
+
+def test_readme_capture_output(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "README.md").read_text(encoding="utf-8")
+    example = re.search(r"~~~python\n(.*?)\n~~~\s*\n~~~text\n(.*?)\n~~~", text, re.S)
+    assert example is not None
+    run = subprocess.run([sys.executable, "-c", example.group(1)], cwd=tmp_path,
+                         capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == example.group(2).strip()
+    subprocess.run([sys.executable, str(root / "examples/captured_drift.py"), "--output", str(tmp_path)], check=True)
+    run = subprocess.run([sys.executable, "-m", "metrictype", "lint", str(tmp_path / "candidate.json"),
+                          "--baseline", str(tmp_path / "baseline.json")], capture_output=True, text=True)
+    assert run.returncode == 1
+    assert run.stdout.count("[CAPTURED_EVALUATION_CHANGED]") == 4

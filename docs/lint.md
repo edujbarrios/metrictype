@@ -44,3 +44,5 @@ A baseline change is a deliberate review decision. Do not copy candidate metadat
 ## Python API
 
 Call lint(collection, baseline=previous, contract=contract) for MetricCollection instances, or lint_document(text, baseline=previous_text, contract=contract) for JSON text. Both return LintReport. Use findings, counts(), failed(), format_text(), to_json(), or format_github(). Pass a custom MetricRegistry when compact definitions need application-specific types. The linter reads declared metadata and checks it against its registry, baseline or contract. It does not run the producing code or infer undocumented context.
+
+Captured evaluation fields use CAPTURED_EVALUATION_CHANGED for known mismatches. See [capture evaluation settings](capture.md) for automatic capture using the optional scikit-learn adapter.
