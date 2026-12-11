@@ -7,3 +7,5 @@ Initial semantic model, compatibility policies, exact conversions, arithmetic di
 - Add named collections, reusable semantic contracts, batch CLI checks and record import.
 - Detect definition identifier mismatches and overlapping sample partitions or aggregation lineage.
 - Ship collection and contract JSON schemas; preserve exact, dependency-free arithmetic.
+
+- Add a dedicated result linter, compact registry-based JSON reports, actionable findings, baseline/contract checks and GitHub workflow annotations.

@@ -1,0 +1,23 @@
+{
+  "format": "metrictype-results-v1",
+  "context": {
+    "dataset": "benchmark",
+    "dataset_version": "1",
+    "split": "test",
+    "protocol": "v1"
+  },
+  "metrics": {
+    "f1": {
+      "name": "f1_score",
+      "aggregation": "weighted",
+      "unit": "ratio",
+      "value": "0.96"
+    },
+    "accuracy": {
+      "name": "accuracy",
+      "aggregation": "identity",
+      "unit": "ratio",
+      "value": "0.94"
+    }
+  }
+}
