@@ -4,7 +4,7 @@
 
 A model's accuracy improves from 75% to 100%. Same model scores, same targets, same metric name. Was the model improved, or did an evaluation setting change?
 
-MetricType captures supported evaluation settings at calculation time and checks for semantic drift between runs. Its first automatic adapter covers binary probability classification with scikit-learn.
+MetricType captures supported evaluation settings at calculation time and checks for semantic drift between runs. Its opt-in scikit-learn adapter captures individual metric calls and binary probability evaluations, including changes to effective sample weights and averaging settings.
 
 ## Quickstart
 
@@ -42,14 +42,40 @@ INCOMPATIBLE
 
 The adapter applies the threshold itself and calls scikit-learn. The threshold is captured from the operation, not separately entered as comparison metadata. Here the apparent improvement is entirely explained by the threshold change, because the input scores and targets are identical.
 
+## Capture existing metric calls
+
+Keep using scikit-learn functions; replace a call with a small wrapper:
+
+~~~python
+from sklearn.metrics import accuracy_score
+from metrictype.sklearn import capture_metric
+
+# context is the MetricContext defined above
+before = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
+                        context=context)
+after = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
+                       context=context, sample_weight=[1, 0, 1, 1])
+
+print(float(before.value), float(after.value))
+print(before.compare(after).status.value)
+~~~
+
+~~~text
+0.75 1.0
+INCOMPATIBLE
+~~~
+
+A zero weight excludes the incorrectly classified sample from the score. MetricType captures the actual weights passed to sklearn, rather than asking you to maintain a separate description.
+
 ## What it captures today
 
 - Effective classification threshold and comparison operator.
 - scikit-learn version, metric function and positive class.
-- Undefined-metric handling, normalization and sample count.
+- Effective default arguments, averaging, class selection, undefined-metric handling and sample count.
+- Ordered sample-weight digests for individual weighted metric calls.
 - Optional order-sensitive digests of sample IDs and targets.
 
-Changed predictions alone are not considered semantic drift. Changes in captured evaluation settings require review before reporting improvements.
+Changed scores alone are not considered semantic drift in binary probability evaluations; for inferred multiclass label sets, changed class membership can trigger review. Changes in captured evaluation settings require review before reporting improvements.
 
 ## Use it as a CI quality gate
 
@@ -64,7 +90,7 @@ The same linter accepts manually typed numerical results from other tools. It re
 
 ## Scope
 
-MetricType does not automatically trace arbitrary Python code. Dataset identity, split and external preprocessing remain caller declarations; the current adapter cannot discover hidden upstream changes. It supports binary 0/1 targets, class-1 probabilities, and unweighted accuracy, precision, recall and F1. No predictions or raw targets are stored; optional hashes may still be sensitive.
+MetricType does not automatically trace arbitrary Python code. Dataset identity, split and external preprocessing remain caller declarations; the current adapter cannot discover hidden upstream changes. The probability adapter supports unweighted binary 0/1 classification. Individual calls support normalized accuracy, precision, recall and F1 on integer/string labels with scalar averaging and optional weights. No raw predictions, targets or weights are stored; hashes may still be sensitive.
 
 - [Capture guide and limitations](https://github.com/edujbarrios/metrictype/blob/main/docs/capture.md)
 - [Lint rules and CI](https://github.com/edujbarrios/metrictype/blob/main/docs/lint.md)
