@@ -4,7 +4,7 @@
 
 A model's accuracy improves from 75% to 100%. Same model scores, same targets, same metric name. Was the model improved, or did an evaluation setting change?
 
-MetricType captures supported evaluation settings at calculation time and checks for semantic drift between runs. Its opt-in scikit-learn adapter captures individual metric calls and binary probability evaluations, including changes to effective sample weights and averaging settings.
+MetricType captures supported evaluation settings at calculation time and checks for semantic drift between runs. Its opt-in scikit-learn adapter captures individual metric calls and binary probability evaluations, including changes to effective sample weights, selected evaluation rows and supported preprocessing configuration.
 
 ## Quickstart
 
@@ -50,7 +50,10 @@ Keep using scikit-learn functions; replace a call with a small wrapper:
 from sklearn.metrics import accuracy_score
 from metrictype.sklearn import capture_metric
 
-# context is the MetricContext defined above
+from metrictype import MetricContext
+
+context = MetricContext(dataset="demo", dataset_version="1",
+                        split="test", protocol="binary-v1")
 before = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
                         context=context)
 after = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
@@ -67,6 +70,17 @@ INCOMPATIBLE
 
 A zero weight excludes the incorrectly classified sample from the score. MetricType captures the actual weights passed to sklearn, rather than asking you to maintain a separate description.
 
+## Audit a complete evaluation
+
+Record multiple metrics over the same selected rows with EvaluationRun. The run can also execute a fitted sklearn pipeline and capture the configuration of supported preprocessing steps.
+
+~~~bash
+python examples/selection_drift.py --output reports
+metrictype diff reports/baseline.json reports/candidate.json
+~~~
+
+This demo trains a real model on sklearn's bundled breast-cancer dataset and compares two evaluation cohorts without changing the model. The diff groups shared changes across metrics and keeps score changes separate from semantic compatibility. Text output includes sample counts, rounded values and shortened hashes; JSON preserves exact values and full hashes.
+
 ## What it captures today
 
 - Effective classification threshold and comparison operator.
@@ -74,6 +88,7 @@ A zero weight excludes the incorrectly classified sample from the score. MetricT
 - Effective default arguments, averaging, class selection, undefined-metric handling and sample count.
 - Ordered sample-weight digests for individual weighted metric calls.
 - Optional order-sensitive digests of sample IDs and targets.
+- Actual selected row positions and supported pipeline preprocessing configuration.
 
 Changed scores alone are not considered semantic drift in binary probability evaluations; for inferred multiclass label sets, changed class membership can trigger review. Changes in captured evaluation settings require review before reporting improvements.
 
@@ -90,7 +105,7 @@ The same linter accepts manually typed numerical results from other tools. It re
 
 ## Scope
 
-MetricType does not automatically trace arbitrary Python code. Dataset identity, split and external preprocessing remain caller declarations; the current adapter cannot discover hidden upstream changes. The probability adapter supports unweighted binary 0/1 classification. Individual calls support normalized accuracy, precision, recall and F1 on integer/string labels with scalar averaging and optional weights. No raw predictions, targets or weights are stored; hashes may still be sensitive.
+MetricType does not automatically trace arbitrary Python code. Dataset identity and split remain caller declarations. EvaluationRun captures selection it applies and configuration of supported preprocessing steps it executes through Pipeline.predict; fitted state, arbitrary transforms and upstream changes are not inferred. The probability adapter supports unweighted binary 0/1 classification. Individual calls support normalized accuracy, precision, recall and F1 on integer/string labels with scalar averaging and optional weights. No raw predictions, targets or weights are stored; hashes may still be sensitive.
 
 - [Capture guide and limitations](https://github.com/edujbarrios/metrictype/blob/main/docs/capture.md)
 - [Lint rules and CI](https://github.com/edujbarrios/metrictype/blob/main/docs/lint.md)

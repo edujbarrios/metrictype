@@ -8,6 +8,7 @@ from . import __version__, BENCHMARK, STRICT, TEMPORAL, Metric
 from .model import canonical
 from .collection import MetricCollection, MetricContract
 from .lint import lint_document
+from .diff import diff_evaluations
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     lint_cmd.add_argument("--policy", choices=("strict", "temporal", "benchmark"), default="strict")
     lint_cmd.add_argument("--format", choices=("text", "json", "github"), default="text")
     lint_cmd.add_argument("--fail-on", choices=("warning", "error"), default="warning")
+    diff = sub.add_parser("diff", help="Group evaluation changes between typed result reports")
+    diff.add_argument("baseline", type=Path)
+    diff.add_argument("candidate", type=Path)
+    diff.add_argument("--json", action="store_true")
     schema = sub.add_parser("schema")
     schema.add_argument("--kind", choices=("metric", "collection", "contract"), default="metric")
     args = parser.parse_args(argv)
@@ -60,6 +65,13 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(lint_report.format_text())
             return 1 if lint_report.failed(args.fail_on) else 0
+        if args.command == "diff":
+            evaluation_diff = diff_evaluations(
+                MetricCollection.from_json(args.baseline.read_text(encoding="utf-8")),
+                MetricCollection.from_json(args.candidate.read_text(encoding="utf-8")),
+            )
+            print(evaluation_diff.to_json() if args.json else evaluation_diff.explain())
+            return 0 if evaluation_diff.passed else 1
         if args.command == "compare-collections":
             baseline = MetricCollection.from_json(args.baseline.read_text(encoding="utf-8"))
             candidate = MetricCollection.from_json(args.candidate.read_text(encoding="utf-8"))

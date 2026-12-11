@@ -13,3 +13,5 @@ Initial semantic model, compatibility policies, exact conversions, arithmetic di
 - Add optional scikit-learn binary evaluation capture, explicit drift diagnostics, optional sample-ID/target digests and a reproducible threshold-drift demonstration.
 
 - Capture supported individual scikit-learn metric calls, bound defaults, class selection and actual sample-weight digests; support scalar multiclass averaging.
+
+- Record aligned evaluation runs, actual row selections and supported preprocessing configuration; add grouped evaluation diff and value-independent fingerprints.

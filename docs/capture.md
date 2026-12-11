@@ -55,6 +55,28 @@ The individual-call and probability adapters have distinct capture identities an
 python examples/weight_drift.py
 ~~~
 
+## Evaluation runs and preprocessing
+
+EvaluationRun takes aligned source targets and predictions, optional row indices, sample IDs and weights, and applies the selection once before recording metrics. Indices must be unique, in range and non-empty. Its selected-position digest describes positions in the supplied source arrays, not global sample identity; provide stable sample IDs for stronger evidence. The run captures source count and actual selected positions, and applies the same selection to labels, predictions, IDs and weights. Multiple record calls share this snapshot. Export run.report() as a MetricCollection.
+
+EvaluationRun.from_pipeline executes predict on a fitted sklearn Pipeline over the complete feature input, then selects the rows for scoring. It records preprocessing configuration before and after predict and rejects configuration mutation. Supported exact transformer classes are StandardScaler, MinMaxScaler, RobustScaler, Binarizer and SimpleImputer, plus passthrough. Unsupported steps or non-canonical parameters raise an error. Configuration includes step names, order, class and constructor parameters, not fitted statistics, feature content, final estimator settings, or arbitrary preprocessing outside the pipeline. Constructor configuration changes trigger review even if the change is harmless. Avoid storing sensitive configuration or sample digests in public artifacts.
+
+~~~python
+from sklearn.metrics import accuracy_score
+from metrictype import EvaluationRun, MetricContext, diff_evaluations
+
+ctx = MetricContext(dataset="demo", dataset_version="1", split="test", protocol="v1")
+a = EvaluationRun([0, 0, 1, 1], [0, 1, 1, 1], context=ctx)
+b = EvaluationRun([0, 0, 1, 1], [0, 1, 1, 1], context=ctx, indices=[0, 2, 3])
+for run in (a, b):
+    run.record("accuracy", accuracy_score)
+print(diff_evaluations(a.report(), b.report()).explain())
+~~~
+
+Use evaluation_fingerprint(report) for a deterministic hash of metric keys, definitions, context and sample counts, excluding observed values. This identifies the recorded representation, not complete equivalence. diff_evaluations groups lint findings by stage, code, field and message, listing all affected metrics. Observed values and sample counts are reported separately without interpreting incompatible differences as improvement. Text output rounds non-terminating or long values to eight significant decimal digits (marked with ~ when inexact) and abbreviates changed SHA-256 digests when distinguishable. JSON retains exact rational values and full digests. CLI: metrictype diff baseline.json candidate.json [--json]. Exit codes: 0 passes default lint policy, 1 requires review, 2 invalid input.
+
+The runnable examples/selection_drift.py uses a fitted real classifier and a feature-based evaluation cohort change. No data downloads are needed.
+
 ## Next steps
 
-Expand only after validating the integration on existing evaluation workflows. Possible extensions: captured filtering, preprocessing provenance, probability-based multiclass metrics and evaluation configuration from fitted pipelines. Arbitrary code instrumentation, automatic dataset identity and claims of complete reproducibility are not part of this release.
+Expand only after validating the integration on existing evaluation workflows. Possible extensions: wider pipeline support, optional fitted-state fingerprints, probability-based multiclass metrics and easier framework integration. Arbitrary code instrumentation, automatic dataset identity and claims of complete reproducibility are not part of this release.

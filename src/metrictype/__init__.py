@@ -8,6 +8,8 @@ from .registry import MetricRegistry, standard_registry
 from .collection import CollectionReport, MetricCollection, MetricContract, MetricRequirement, ReportEntry
 
 from .lint import Finding, LintReport, Severity, lint, lint_document
+from .diff import EvaluationDiff, diff_evaluations, evaluation_fingerprint
+from .evaluation import EvaluationRun
 
 __version__ = "0.1.0"
 __all__ = [
@@ -16,5 +18,6 @@ __all__ = [
     "Diagnostic", "Status", "compare", "DerivedValue", "SemanticError", "aggregate_mean",
     "change", "convert", "MetricRegistry", "standard_registry",
     "Finding", "LintReport", "Severity", "lint", "lint_document",
+    "EvaluationRun", "EvaluationDiff", "diff_evaluations", "evaluation_fingerprint",
     "CollectionReport", "MetricCollection", "MetricContract", "MetricRequirement", "ReportEntry",
 ]
