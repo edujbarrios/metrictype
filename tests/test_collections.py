@@ -115,3 +115,80 @@ def test_cli_schemas_and_contracts(tmp_path, capsys):
     assert main(["schema", "--kind", "contract"]) == 0
     assert main(["check", str(c), "--contract", str(tmp_path / "missing")]) == 2
     assert baseline.compare(baseline, TEMPORAL).compatible
+
+
+def test_invalid_collection_and_contract_inputs():
+    from metrictype import CompatibilityPolicy
+
+    t = definition()
+    a = Metric(1, t)
+    for payload in (
+        {"schema_version": "0.2", "metrics": {"x": a.to_dict()}},
+        {"schema_version": "0.1", "metrics": {"x": 1}},
+        {"schema_version": "0.1", "metrics": {}, "extra": True},
+    ):
+        with pytest.raises(ValueError):
+            MetricCollection.from_dict(payload)
+    with pytest.raises(ValueError):
+        MetricCollection({"x": 1})
+    with pytest.raises(ValueError):
+        MetricCollection({"": a})
+    for payload in (
+        {"schema_version": "0.2", "requirements": {}},
+        {"schema_version": "0.1", "requirements": {"x": "bad"}},
+    ):
+        with pytest.raises(ValueError):
+            MetricContract.from_dict(payload)
+    for payload in (
+        {"definition": t.to_dict(), "extra": True},
+        {"definition": "bad"},
+        {"definition": t.to_dict(), "context": []},
+        {"definition": t.to_dict(), "require_sample_count": 1},
+    ):
+        with pytest.raises(ValueError):
+            MetricRequirement.from_dict(payload)
+    with pytest.raises(ValueError):
+        MetricContract({"x": a})
+    with pytest.raises(ValueError):
+        MetricContract({"x": MetricRequirement(t)}, allow_extra=1)
+    with pytest.raises(ValueError):
+        Metric.from_json('{"value":NaN}')
+    with pytest.raises(ValueError):
+        Metric(1, t, sample_partitions=("a", "a"))
+    with pytest.raises(ValueError):
+        Metric(1, t, lineage="bad")
+    with pytest.raises(TypeError):
+        a.compare(a, "strict")
+    assert a.compare(a, CompatibilityPolicy()).compatible
+
+
+def test_comparison_policy_and_definition_identity():
+    t = definition(definition_id="v1", required_context=("time_window",))
+    a = Metric(100, t, MetricContext(time_window="jan"))
+    b = Metric(200, t, MetricContext(time_window="feb"))
+    report = MetricCollection({"x": a}).compare(MetricCollection({"x": b}), TEMPORAL)
+    assert report.counts()["CONDITIONAL"] == 1
+    assert not report.compatible
+    assert a.compare(replace(a, type=replace(t, definition_id=None))).status is Status.UNKNOWN
+    assert a.compare(replace(a, type=replace(t, definition_id="v2"))).status is Status.INCOMPATIBLE
+
+
+def test_pooling_order_and_unit_invariance():
+    from fractions import Fraction
+    from itertools import permutations
+
+    t = definition()
+    metrics = [
+        Metric(100, t, sample_count=2, sample_partitions=("a",)),
+        Metric(200, t, sample_count=3, sample_partitions=("b",)),
+        Metric(50, t, sample_count=5, sample_partitions=("c",)),
+    ]
+    for ordering in permutations(metrics):
+        result = aggregate_mean(ordering, disjoint=True)
+        assert result.value == 105
+        assert result.sample_count == 10
+        assert result.sample_partitions == ("a", "b", "c")
+        assert result.lineage == aggregate_mean(metrics, disjoint=True).lineage
+    converted = aggregate_mean([m.convert("s") for m in metrics], disjoint=True)
+    assert converted.value == Fraction(105, 1000)
+    assert converted.lineage == aggregate_mean(metrics, disjoint=True).lineage

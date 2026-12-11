@@ -27,3 +27,5 @@ Canonical serialization is UTF-8 JSON with sorted keys, compact separators and n
 ## Boundaries
 
 Compatibility is relative to declared facts, not an absolute claim about the world. In particular UNKNOWN can occur when comparing an observation with itself, and policy-relative relations need not support arbitrary chains of reasoning. No automatic inference of datasets, populations, currency rates or statistical significance is attempted. Custom definitions must specify meaningful aggregation, domain and required context.
+
+For registry definitions, protocol identifiers should refer to a documented measurement procedure that includes relevant settings (for example class sets, weighting, thresholding, and AUROC one-vs-rest versus one-vs-one). The engine cannot infer or compare undocumented settings. Use definition_id and explicit contextual fields to distinguish formulas or protocols whose names are otherwise identical.

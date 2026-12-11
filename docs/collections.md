@@ -28,7 +28,7 @@ print(metrics["api_latency"].value)
 250
 ~~~
 
-The same interface works with ordinary dictionaries or CSV records. Key alignment and context mappings must be explicit. Normalize pandas missing values to None for unknown context; invalid or non-finite numeric values are rejected. pandas is not needed to use MetricType.
+The example is also available as examples/pandas_report.py and is tested with pandas in a dedicated CI job. The same interface works with ordinary dictionaries or CSV records after explicit normalization of field types. Key alignment and context mappings must be explicit. Normalize pandas missing values to None for unknown context; invalid or non-finite numeric values are rejected. pandas is not needed to use MetricType.
 
 ## File-based CI
 
