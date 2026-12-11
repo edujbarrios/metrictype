@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "metrictype"
 version = "0.1.0"
-description = "Detect incompatible metric comparisons and enforce semantic contracts on numerical results"
+description = "A linter and semantic type system for numerical results"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "Eduardo J. Barrios", email = "edujbarrios@outlook.com"}]
-keywords = ["metrics", "semantics", "validation", "measurement", "data-quality"]
+keywords = ["metrics", "semantics", "validation", "measurement", "data-quality", "lint", "ci"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",

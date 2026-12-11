@@ -38,6 +38,7 @@ jobs:
       - run: python examples/compare_metrics.py
       - run: python examples/business.py
       - run: python examples/audit_report.py
+      - run: metrictype lint examples/lint/baseline.json --format github
       - run: python -m build
       - run: python -m twine check dist/*
       - name: Verify installed wheel in isolated environment

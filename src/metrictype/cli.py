@@ -7,6 +7,7 @@ import sys
 from . import __version__, BENCHMARK, STRICT, TEMPORAL, Metric
 from .model import canonical
 from .collection import MetricCollection, MetricContract
+from .lint import lint_document
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,6 +32,13 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("metrics", type=Path)
     check.add_argument("--contract", type=Path, required=True)
     check.add_argument("--json", action="store_true")
+    lint_cmd = sub.add_parser("lint", help="Lint numerical result artifacts")
+    lint_cmd.add_argument("metrics", type=Path)
+    lint_cmd.add_argument("--baseline", type=Path)
+    lint_cmd.add_argument("--contract", type=Path)
+    lint_cmd.add_argument("--policy", choices=("strict", "temporal", "benchmark"), default="strict")
+    lint_cmd.add_argument("--format", choices=("text", "json", "github"), default="text")
+    lint_cmd.add_argument("--fail-on", choices=("warning", "error"), default="warning")
     schema = sub.add_parser("schema")
     schema.add_argument("--kind", choices=("metric", "collection", "contract"), default="metric")
     args = parser.parse_args(argv)
@@ -38,6 +46,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "schema":
             print(files("metrictype").joinpath(f"{args.kind}.schema.json").read_text(encoding="utf-8"))
             return 0
+        if args.command == "lint":
+            report = lint_document(
+                args.metrics.read_text(encoding="utf-8"),
+                baseline=None if args.baseline is None else args.baseline.read_text(encoding="utf-8"),
+                contract=None if args.contract is None else MetricContract.from_json(args.contract.read_text(encoding="utf-8")),
+                policy={"strict": STRICT, "temporal": TEMPORAL, "benchmark": BENCHMARK}[args.policy],
+            )
+            if args.format == "json":
+                print(report.to_json(args.fail_on))
+            elif args.format == "github":
+                print(report.format_github())
+            else:
+                print(report.format_text())
+            return 1 if report.failed(args.fail_on) else 0
         if args.command == "compare-collections":
             baseline = MetricCollection.from_json(args.baseline.read_text(encoding="utf-8"))
             candidate = MetricCollection.from_json(args.candidate.read_text(encoding="utf-8"))
