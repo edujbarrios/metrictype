@@ -120,6 +120,24 @@ class MetricCollection:
         return cls(metrics)
 
 
+    @classmethod
+    def from_dataframe(cls, frame: Any, definitions: Mapping[str, MetricType],
+                       *, context_columns: Mapping[str, str] | None = None,
+                       key_column: str = "key", value_column: str = "value",
+                       sample_count_column: str | None = None) -> MetricCollection:
+        """Import a pandas DataFrame, normalizing missing cells to explicit None.
+
+        pandas is optional; the core does not import it. Use a nullable integer
+        dtype for sample counts if a column contains missing values.
+        """
+        if not frame.columns.is_unique:
+            raise ValueError("DataFrame column names must be unique")
+        records = frame.astype(object).where(frame.notna(), None).to_dict(orient="records")
+        return cls.from_records(records, definitions, context_columns=context_columns,
+                                key_column=key_column, value_column=value_column,
+                                sample_count_column=sample_count_column)
+
+
 @dataclass(frozen=True)
 class MetricRequirement:
     """Require a semantic definition and specific known context values (a subset)."""

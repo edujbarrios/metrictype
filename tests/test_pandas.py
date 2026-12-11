@@ -13,8 +13,8 @@ def test_dataframe_records():
     ])
     definition = MetricType("latency", unit="ms", aggregation="mean",
                             required_context=("protocol",))
-    collection = MetricCollection.from_records(
-        df.to_dict(orient="records"), {"api": definition, "db": definition},
+    collection = MetricCollection.from_dataframe(
+        df, {"api": definition, "db": definition},
         context_columns={"protocol": "method"}, sample_count_column="n",
     )
     assert collection["api"].value == 250
@@ -22,8 +22,22 @@ def test_dataframe_records():
     assert MetricRequirement(definition, MetricContext(protocol="http-v1")).check(collection["api"]).status is Status.EXACT
     assert MetricCollection.from_json(collection.to_json()) == collection
     df.loc[0, "method"] = None
-    incomplete = MetricCollection.from_records(
-        df.to_dict(orient="records"), {"api": definition, "db": definition},
+    incomplete = MetricCollection.from_dataframe(
+        df, {"api": definition, "db": definition},
         context_columns={"protocol": "method"},
     )
     assert collection.compare(incomplete).counts()["UNKNOWN"] == 1
+
+
+def test_dataframe_missing_values_and_duplicate_columns():
+    t = MetricType("latency", unit="ms", aggregation="mean")
+    df = pd.DataFrame({"key": ["a", "b"], "value": [1, 2],
+                       "n": pd.Series([10, None], dtype="Int64")})
+    c = MetricCollection.from_dataframe(df, {"a": t, "b": t}, sample_count_column="n")
+    assert c["a"].sample_count == 10
+    assert c["b"].sample_count is None
+    with pytest.raises(ValueError):
+        MetricCollection.from_dataframe(pd.DataFrame([["a", 1]], columns=["key", "key"]), {"a": t})
+    df.loc[0, "value"] = None
+    with pytest.raises(ValueError):
+        MetricCollection.from_dataframe(df, {"a": t, "b": t})

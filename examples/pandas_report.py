@@ -10,8 +10,8 @@ definitions = {
     "api_latency": MetricType("latency", unit="ms", aggregation="p95",
                               required_context=("environment", "protocol")),
 }
-metrics = MetricCollection.from_records(
-    df.to_dict(orient="records"), definitions,
+metrics = MetricCollection.from_dataframe(
+    df, definitions,
     context_columns={"environment": "environment", "protocol": "protocol"},
 )
 print(metrics["api_latency"].value)

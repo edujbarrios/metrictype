@@ -17,8 +17,8 @@ definitions = {
     "api_latency": MetricType("latency", unit="ms", aggregation="p95",
                               required_context=("environment", "protocol")),
 }
-metrics = MetricCollection.from_records(
-    df.to_dict(orient="records"), definitions,
+metrics = MetricCollection.from_dataframe(
+    df, definitions,
     context_columns={"environment": "environment", "protocol": "protocol"},
 )
 print(metrics["api_latency"].value)
@@ -28,7 +28,7 @@ print(metrics["api_latency"].value)
 250
 ~~~
 
-The example is also available as examples/pandas_report.py and is tested with pandas in a dedicated CI job. The same interface works with ordinary dictionaries or CSV records after explicit normalization of field types. Key alignment and context mappings must be explicit. Normalize pandas missing values to None for unknown context; invalid or non-finite numeric values are rejected. pandas is not needed to use MetricType.
+The example is also available as examples/pandas_report.py and is tested with pandas in a dedicated CI job. Use from_records for ordinary dictionaries or CSV records after explicit normalization of field types. Key alignment and context mappings must be explicit. The DataFrame adapter normalizes missing cells to None, rejects duplicate column names and still rejects missing or non-finite metric values. Use nullable integer dtypes for sample counts with missing cells. pandas is not needed to use MetricType.
 
 ## File-based CI
 
