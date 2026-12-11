@@ -6,6 +6,7 @@ import sys
 
 from . import __version__, BENCHMARK, STRICT, TEMPORAL, Metric
 from .model import canonical
+from .collection import MetricCollection, MetricContract
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,12 +22,35 @@ def main(argv: list[str] | None = None) -> int:
             cmd.add_argument("other", type=Path)
             cmd.add_argument("--policy", choices=("strict", "temporal", "benchmark"), default="strict")
             cmd.add_argument("--json", action="store_true")
-    sub.add_parser("schema")
+    compare_sets = sub.add_parser("compare-collections")
+    compare_sets.add_argument("baseline", type=Path)
+    compare_sets.add_argument("candidate", type=Path)
+    compare_sets.add_argument("--policy", choices=("strict", "temporal", "benchmark"), default="strict")
+    compare_sets.add_argument("--json", action="store_true")
+    check = sub.add_parser("check")
+    check.add_argument("metrics", type=Path)
+    check.add_argument("--contract", type=Path, required=True)
+    check.add_argument("--json", action="store_true")
+    schema = sub.add_parser("schema")
+    schema.add_argument("--kind", choices=("metric", "collection", "contract"), default="metric")
     args = parser.parse_args(argv)
     try:
         if args.command == "schema":
-            print(files("metrictype").joinpath("metric.schema.json").read_text(encoding="utf-8"))
+            print(files("metrictype").joinpath(f"{args.kind}.schema.json").read_text(encoding="utf-8"))
             return 0
+        if args.command == "compare-collections":
+            baseline = MetricCollection.from_json(args.baseline.read_text(encoding="utf-8"))
+            candidate = MetricCollection.from_json(args.candidate.read_text(encoding="utf-8"))
+            policy = {"strict": STRICT, "temporal": TEMPORAL, "benchmark": BENCHMARK}[args.policy]
+            report = baseline.compare(candidate, policy)
+            print(report.to_json() if args.json else report.explain())
+            return 0 if report.compatible else 1
+        if args.command == "check":
+            metrics = MetricCollection.from_json(args.metrics.read_text(encoding="utf-8"))
+            contract = MetricContract.from_json(args.contract.read_text(encoding="utf-8"))
+            report = contract.check(metrics)
+            print(report.to_json() if args.json else report.explain())
+            return 0 if report.compatible else 1
         metric = Metric.from_json(args.metric.read_text(encoding="utf-8"))
         if args.command == "compare":
             other = Metric.from_json(args.other.read_text(encoding="utf-8"))

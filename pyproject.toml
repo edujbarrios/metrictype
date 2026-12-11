@@ -1,21 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "metrictype"
 version = "0.1.0"
-description = "A semantic type system for numerical metrics"
+description = "Detect incompatible metric comparisons and enforce semantic contracts on numerical results"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "Eduardo J. Barrios", email = "edujbarrios@outlook.com"}]
 keywords = ["metrics", "semantics", "validation", "measurement", "data-quality"]
 classifiers = [
   "Development Status :: 3 - Alpha",
-  "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Typing :: Typed",
 ]
 dependencies = []
@@ -37,7 +42,7 @@ docs = ["mkdocs>=1.6"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-metrictype = ["py.typed", "metric.schema.json"]
+metrictype = ["py.typed", "*.schema.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

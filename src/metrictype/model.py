@@ -31,6 +31,25 @@ def canonical(data: Any) -> str:
     return json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
+def load_json(text: str) -> dict[str, Any]:
+    """Parse a JSON object without silently overwriting duplicate keys."""
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value: str) -> Any:
+        raise ValueError(f"Invalid JSON constant: {value}")
+
+    data = json.loads(text, object_pairs_hook=unique, parse_constant=reject_constant)
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object")
+    return data
+
+
 def fingerprint(data: Any) -> str:
     return sha256(canonical(data).encode("utf-8")).hexdigest()
 
@@ -95,10 +114,13 @@ class MetricType:
     # Bounds are stated in canonical units, not presentation units.
     minimum: Number | None = None
     maximum: Number | None = None
+    definition_id: str | None = None
 
     def __post_init__(self) -> None:
         for key in ("name", "unit", "aggregation", "namespace", "version"):
             _label(getattr(self, key), key)
+        if self.definition_id is not None:
+            _label(self.definition_id, "definition_id")
         object.__setattr__(self, "scale", Scale(self.scale))
         object.__setattr__(self, "direction", Direction(self.direction))
         if isinstance(self.required_context, str):
@@ -121,10 +143,24 @@ class MetricType:
             "required_context": list(self.required_context),
             "minimum": None if self.minimum is None else str(self.minimum),
             "maximum": None if self.maximum is None else str(self.maximum),
+            "definition_id": self.definition_id,
         }
 
     def fingerprint(self) -> str:
         return fingerprint({"schema_version": "0.1", "type": self.to_dict()})
+
+
+def parse_metric_type(data: Mapping[str, Any]) -> MetricType:
+    for bound in ("minimum", "maximum"):
+        value = data.get(bound)
+        if value is not None and (not isinstance(value, str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", value)):
+            raise ValueError(f"Serialized {bound} must be an integer or rational string")
+    if "required_context" in data and not isinstance(data["required_context"], list):
+        raise ValueError("required_context must be an array")
+    try:
+        return MetricType(**data)
+    except TypeError as exc:
+        raise ValueError("Invalid metric type fields") from exc
 
 
 # Exact linear conversion factors to canonical units.
@@ -168,6 +204,8 @@ class Metric:
     sample_count: int | None = None
     provenance: tuple[str, ...] = ()
     timestamp: str | None = None
+    sample_partitions: tuple[str, ...] = ()
+    lineage: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.type, MetricType) or not isinstance(self.context, MetricContext):
@@ -190,6 +228,15 @@ class Metric:
         object.__setattr__(self, "provenance", tuple(self.provenance))
         if self.timestamp is not None:
             _label(self.timestamp, "timestamp")
+        for key in ("sample_partitions", "lineage"):
+            values = getattr(self, key)
+            if isinstance(values, str):
+                raise ValueError(f"{key} must be a sequence of identifiers")
+            for value in values:
+                _label(value, key)
+            if len(set(values)) != len(values):
+                raise ValueError(f"Duplicate identifiers in {key}")
+            object.__setattr__(self, key, tuple(sorted(values)))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -197,6 +244,7 @@ class Metric:
             "context": self.context.to_dict(), "value": str(self.value),
             "sample_count": self.sample_count, "provenance": list(self.provenance),
             "timestamp": self.timestamp,
+            "sample_partitions": list(self.sample_partitions), "lineage": list(self.lineage),
         }
 
     def to_json(self) -> str:
@@ -211,16 +259,11 @@ class Metric:
             raise ValueError("type and context objects are required")
         if not isinstance(payload.get("value"), str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", payload["value"]):
             raise ValueError("Serialized value must be an integer or rational string")
-        for bound in ("minimum", "maximum"):
-            v = payload["type"].get(bound)
-            if v is not None and (not isinstance(v, str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", v)):
-                raise ValueError(f"Serialized {bound} must be an integer or rational string")
-        if "required_context" in payload["type"] and not isinstance(payload["type"]["required_context"], list):
-            raise ValueError("required_context must be an array")
-        if "provenance" in payload and not isinstance(payload["provenance"], list):
-            raise ValueError("provenance must be an array")
+        for key in ("provenance", "sample_partitions", "lineage"):
+            if key in payload and not isinstance(payload[key], list):
+                raise ValueError(f"{key} must be an array")
         try:
-            payload["type"] = MetricType(**payload["type"])
+            payload["type"] = parse_metric_type(payload["type"])
             payload["context"] = MetricContext(payload["context"])
             return cls(**payload)
         except TypeError as exc:
@@ -228,17 +271,7 @@ class Metric:
 
     @classmethod
     def from_json(cls, text: str) -> Metric:
-        def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-            result: dict[str, Any] = {}
-            for key, value in pairs:
-                if key in result:
-                    raise ValueError(f"Duplicate JSON key: {key}")
-                result[key] = value
-            return result
-        data = json.loads(text, object_pairs_hook=unique)
-        if not isinstance(data, dict):
-            raise ValueError("Expected a JSON object")
-        return cls.from_dict(data)
+        return cls.from_dict(load_json(text))
 
     def fingerprint(self) -> str:
         return fingerprint(self.to_dict())
