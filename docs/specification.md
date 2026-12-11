@@ -1,0 +1,25 @@
+# MetricType semantic specification (draft 0.1)
+
+A definition is a tuple of namespace, name, version, unit, scale, aggregation, direction, required context keys and canonical-unit bounds. An observation contains a definition, exact rational value, context and optional sample count, timestamp and provenance. The timestamp is descriptive metadata; temporal comparisons use explicit context.
+
+Comparison is a relation over two observations and a policy. Definitions must agree on every semantic field except unit. Units must have the same canonical dimension; conversion is multiplicative and exact. Unknown custom units are opaque and match only themselves. Nominal/ordinal unit changes are unsupported. Aggregation "unspecified" produces UNKNOWN, not permission.
+
+Context is an immutable mapping from non-empty keys to non-empty strings or null. Absent means missing, null means unknown, "$not_applicable" denotes explicit non-applicability. The union of declared and required keys is examined; a required key cannot be not applicable. A policy may acknowledge known differences for listed keys only. It never suppresses definition conflicts, unknowns or not-applicable mismatches. Built-in policies allow time_window (temporal) or environment (benchmark) differences.
+
+Precedence: INCOMPATIBLE > UNKNOWN > CONDITIONAL > CONVERTIBLE > EXACT. All diagnostics are retained. The conversion factor maps the right unit to the left unit. Ordering is -1, 0 or 1 for left relative to right; nominal labels have no ordering. Ordering is unavailable when comparison is unknown or incompatible. Conditional ordering is conditional on the policy.
+
+## Arithmetic
+
+Numbers are exact Fraction values; a float is interpreted using its decimal string, not its binary expansion. JSON uses integer or reduced rational strings. Bounds are expressed in canonical units (ratio, seconds, bytes or the opaque unit). Absolute counts must be non-negative integers.
+
+Difference is candidate minus baseline expressed in the baseline unit. Relative change is (candidate - baseline)/baseline and ratio is candidate/baseline; both require a ratio or absolute scale, positive baseline and non-negative candidate. Percentage points require a declared ratio-scale proportion with canonical domain [0,1] and multiply the canonical difference by 100. Nominal and ordinal arithmetic is rejected. Scale rules are conservative sufficient conditions, not a complete theory of empirical meaningfulness. Direction-aware improvement is numerical direction only, not statistical significance.
+
+DerivedValue keeps an operation, result unit, operand fingerprints and compatibility diagnostics instead of inventing a semantic type. Conditional arithmetic requires acknowledgement. Mean pooling requires explicit aggregation=mean, an interval or ratio scale, strict compatibility, positive sample counts and a caller attestation of disjoint observations. Exact duplicate observation fingerprints are rejected as a conservative safeguard. This attestation is not independently verified. Pooling nonlinear metrics is unsupported. General addition/subtraction between distinct semantic identities, FX and uncertainty are deferred.
+
+## Identity and interchange
+
+Canonical serialization is UTF-8 JSON with sorted keys, compact separators and no NaN. Hashes are SHA-256 over versioned representations; identical fingerprints do not imply empirical validity. Type fingerprints include display units, so convertible definitions can have distinct hashes. Context entries and required keys are sorted. JSON Schema validates structure only; Python validates additional semantic conditions. The schema version is 0.1 and breaking changes may occur before 1.0.
+
+## Boundaries
+
+Compatibility is relative to declared facts, not an absolute claim about the world. In particular UNKNOWN can occur when comparing an observation with itself, and policy-relative relations need not support arbitrary chains of reasoning. No automatic inference of datasets, populations, currency rates or statistical significance is attempted. Custom definitions must specify meaningful aggregation, domain and required context.

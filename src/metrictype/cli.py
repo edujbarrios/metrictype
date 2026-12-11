@@ -1,0 +1,48 @@
+"""Command-line interface. No network or execution of input files."""
+import argparse
+from importlib.resources import files
+from pathlib import Path
+import sys
+
+from . import __version__, BENCHMARK, STRICT, TEMPORAL, Metric
+from .model import canonical
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="metrictype")
+    parser.add_argument("--version", action="version", version=__version__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("inspect", "validate", "explain", "convert", "compare"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("metric", type=Path)
+        if name == "convert":
+            cmd.add_argument("--unit", required=True)
+        if name == "compare":
+            cmd.add_argument("other", type=Path)
+            cmd.add_argument("--policy", choices=("strict", "temporal", "benchmark"), default="strict")
+            cmd.add_argument("--json", action="store_true")
+    sub.add_parser("schema")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "schema":
+            print(files("metrictype").joinpath("metric.schema.json").read_text(encoding="utf-8"))
+            return 0
+        metric = Metric.from_json(args.metric.read_text(encoding="utf-8"))
+        if args.command == "compare":
+            other = Metric.from_json(args.other.read_text(encoding="utf-8"))
+            policy = {"strict": STRICT, "temporal": TEMPORAL, "benchmark": BENCHMARK}[args.policy]
+            result = metric.compare(other, policy)
+            print(result.to_json() if args.json else result.explain())
+            return 0 if result.compatible else 1
+        if args.command == "validate":
+            print("Valid observation structure and value domain (not evidence of measurement correctness).")
+        elif args.command == "convert":
+            print(metric.convert(args.unit).to_json())
+        elif args.command == "explain":
+            print(canonical({"definition": metric.type.to_dict(), "context": metric.context.to_dict(), "fingerprint": metric.fingerprint()}))
+        else:
+            print(metric.to_json())
+        return 0
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        print(f"metrictype: {exc}", file=sys.stderr)
+        return 2
