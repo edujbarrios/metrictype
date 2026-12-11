@@ -74,3 +74,27 @@ def test_real_metric_call_capture():
             assert float(m.value) == fn(y, p, average=average, labels=[0, 1], zero_division=0)
     m = capture_metric(metrics.f1_score, ["no", "yes"], ["yes", "yes"], context=ctx, pos_label="yes")
     assert float(m.value) == metrics.f1_score(["no", "yes"], ["yes", "yes"], pos_label="yes")
+
+
+
+def test_real_pipeline_and_selection():
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.linear_model import LogisticRegression
+    from metrictype import EvaluationRun, diff_evaluations
+    X = np.array([[0.], [1.], [2.], [3.], [4.], [5.]])
+    y = np.array([0, 0, 0, 1, 1, 1])
+    ctx = MetricContext(dataset="demo", dataset_version="1", split="test", protocol="v1")
+    a = make_pipeline(StandardScaler(with_mean=True), LogisticRegression()).fit(X, y)
+    b = make_pipeline(StandardScaler(with_mean=False), LogisticRegression()).fit(X, y)
+    runs = [EvaluationRun.from_pipeline(p, X, y, context=ctx) for p in (a, b)]
+    for p, run in zip((a, b), runs):
+        score = run.record("accuracy", metrics.accuracy_score)
+        assert float(score.value) == metrics.accuracy_score(y, p.predict(X))
+    diff = diff_evaluations(runs[0].report(), runs[1].report())
+    assert not diff.passed
+    assert {c["field"] for c in diff.changes} == {"capture.preprocessing.0.with_mean"}
+    selected = EvaluationRun.from_pipeline(a, X, y, context=ctx, indices=[0, 2, 4])
+    score = selected.record("accuracy", metrics.accuracy_score)
+    assert float(score.value) == metrics.accuracy_score(y[[0, 2, 4]], a.predict(X)[[0, 2, 4]])
+    assert not diff_evaluations(runs[0].report(), selected.report()).passed

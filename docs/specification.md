@@ -37,3 +37,7 @@ Linting is a separate quality gate over individual observations, optional refere
 ## Captured evaluation context
 
 The optional scikit-learn adapter executes the thresholding operation and supported metric calls. Reserved capture.* fields record effective settings as context, while function identifiers use definition_id. Strict comparison emits CAPTURED_EVALUATION_CHANGED for known differing capture fields; missing fields use the existing UNKNOWN rules. Caller context remains an assertion. Optional ordered sample-ID and target hashes identify input representations, not empirical equivalence. See the capture guide for the supported domain and privacy caveats.
+
+## Evaluation run identity
+
+EvaluationRun applies an explicit row selection to all metric inputs and captures source count and ordered selected positions. Optional sample IDs strengthen identity but are caller supplied. Supported fitted Pipeline predictions record constructor configuration of preprocessing steps, not estimator parameters or fitted state. The evaluation fingerprint excludes numerical results and hashes the versioned representation of keys, types, contexts and counts. A grouped diff reuses strict lint findings and reports observed values without attributing changes to model improvement.

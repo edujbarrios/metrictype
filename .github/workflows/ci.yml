@@ -68,3 +68,4 @@ jobs:
       - run: python -m pytest tests/test_sklearn_integration.py -v
       - run: python examples/captured_drift.py
       - run: python examples/weight_drift.py
+      - run: python examples/selection_drift.py
