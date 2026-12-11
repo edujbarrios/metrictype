@@ -11,3 +11,5 @@ Initial semantic model, compatibility policies, exact conversions, arithmetic di
 - Add a dedicated result linter, compact registry-based JSON reports, actionable findings, baseline/contract checks and GitHub workflow annotations.
 
 - Add optional scikit-learn binary evaluation capture, explicit drift diagnostics, optional sample-ID/target digests and a reproducible threshold-drift demonstration.
+
+- Capture supported individual scikit-learn metric calls, bound defaults, class selection and actual sample-weight digests; support scalar multiclass averaging.

@@ -52,3 +52,25 @@ def test_readme_capture_output(tmp_path):
                           "--baseline", str(tmp_path / "baseline.json")], capture_output=True, text=True)
     assert run.returncode == 1
     assert run.stdout.count("[CAPTURED_EVALUATION_CHANGED]") == 4
+
+
+
+def test_real_metric_call_capture():
+    from metrictype.sklearn import capture_metric
+    from metrictype import MetricCollection
+    ctx = MetricContext(dataset="demo", dataset_version="1", split="test", protocol="v1")
+    y = np.array([0, 0, 1, 1])
+    p = np.array([0, 1, 1, 1])
+    w = np.array([1., 0., 1., 1.])
+    for fn in (metrics.accuracy_score, metrics.precision_score, metrics.recall_score, metrics.f1_score):
+        a = capture_metric(fn, y, p, context=ctx)
+        b = capture_metric(fn, y, p, context=ctx, sample_weight=w)
+        assert float(a.value) == fn(y, p)
+        assert float(b.value) == fn(y, p, sample_weight=w)
+        assert lint(MetricCollection({"metric": b}), baseline=MetricCollection({"metric": a})).failed()
+    for average in ("macro", "micro", "weighted"):
+        for fn in (metrics.precision_score, metrics.recall_score, metrics.f1_score):
+            m = capture_metric(fn, y, p, context=ctx, average=average, labels=[0, 1], zero_division=0)
+            assert float(m.value) == fn(y, p, average=average, labels=[0, 1], zero_division=0)
+    m = capture_metric(metrics.f1_score, ["no", "yes"], ["yes", "yes"], context=ctx, pos_label="yes")
+    assert float(m.value) == metrics.f1_score(["no", "yes"], ["yes", "yes"], pos_label="yes")
