@@ -33,3 +33,7 @@ For registry definitions, protocol identifiers should refer to a documented meas
 ## Linting
 
 Linting is a separate quality gate over individual observations, optional reference reports and contracts. It reuses semantic diagnostics and adds explicit severity and remediation hints. Missing metadata is a warning; definition, value and structural observation violations are errors; unit conversion is informational. Compact registry-based documents declare shared context once and supply actual name, aggregation, unit and value per observation. Invalid individual observations are not silently dropped; they produce findings. Whole-document parse failures are separate input errors. The default exit policy rejects warnings and errors. No inferred methodology, automatic fixes or empirical guarantees are implied.
+
+## Captured evaluation context
+
+The optional scikit-learn adapter executes the thresholding operation and supported metric calls. Reserved capture.* fields record effective settings as context, while function identifiers use definition_id. Strict comparison emits CAPTURED_EVALUATION_CHANGED for known differing capture fields; missing fields use the existing UNKNOWN rules. Caller context remains an assertion. Optional ordered sample-ID and target hashes identify input representations, not empirical equivalence. See the capture guide for the supported domain and privacy caveats.
