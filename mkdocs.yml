@@ -2,5 +2,7 @@ site_name: MetricType
 repo_url: https://github.com/edujbarrios/metrictype
 nav:
   - Overview: index.md
+  - Practical examples: examples.md
+  - Collections and contracts: collections.md
   - Specification: specification.md
   - Prior art: prior-art.md

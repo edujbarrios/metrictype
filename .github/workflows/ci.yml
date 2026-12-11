@@ -13,6 +13,10 @@ jobs:
           - os: ubuntu-latest
             python: "3.10"
           - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: ubuntu-latest
             python: "3.14"
           - os: windows-latest
             python: "3.12"
@@ -33,6 +37,7 @@ jobs:
       - run: metrictype --version
       - run: python examples/compare_metrics.py
       - run: python examples/business.py
+      - run: python examples/audit_report.py
       - run: python -m build
       - run: python -m twine check dist/*
       - name: Verify installed wheel in isolated environment

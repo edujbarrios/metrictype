@@ -12,4 +12,5 @@ with tempfile.TemporaryDirectory() as tmp:
     python = root / "env" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     subprocess.run([str(python), "-m", "pip", "install", "--no-deps", str(wheel.resolve())], check=True, cwd=root)
     subprocess.run([str(python), "-m", "metrictype", "--version"], check=True, cwd=root)
-    subprocess.run([str(python), "-m", "metrictype", "schema"], check=True, cwd=root, stdout=subprocess.DEVNULL)
+    for kind in ("metric", "collection", "contract"):
+        subprocess.run([str(python), "-m", "metrictype", "schema", "--kind", kind], check=True, cwd=root, stdout=subprocess.DEVNULL)

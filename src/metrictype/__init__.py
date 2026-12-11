@@ -5,6 +5,7 @@ from .compatibility import (
 )
 from .operations import DerivedValue, SemanticError, aggregate_mean, change, convert
 from .registry import MetricRegistry, standard_registry
+from .collection import CollectionReport, MetricCollection, MetricContract, MetricRequirement, ReportEntry
 
 __version__ = "0.1.0"
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "BENCHMARK", "STRICT", "TEMPORAL", "CompatibilityPolicy", "CompatibilityResult",
     "Diagnostic", "Status", "compare", "DerivedValue", "SemanticError", "aggregate_mean",
     "change", "convert", "MetricRegistry", "standard_registry",
+    "CollectionReport", "MetricCollection", "MetricContract", "MetricRequirement", "ReportEntry",
 ]

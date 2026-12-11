@@ -6,7 +6,7 @@ from fractions import Fraction
 from typing import Any, Iterable
 
 from .compatibility import CompatibilityPolicy, CompatibilityResult, Status, compare
-from .model import Direction, Metric, Scale, factor, number, unit_info
+from .model import Direction, Metric, Scale, factor, fingerprint, number, unit_info
 
 
 class SemanticError(ValueError):
@@ -87,11 +87,23 @@ def aggregate_mean(metrics: Iterable[Metric], *, disjoint: bool = False) -> Metr
     total = Fraction(0)
     count = 0
     seen: set[str] = set()
+    partitions: set[str] = set()
+    partitioned = any(item.sample_partitions for item in items)
     for item in items:
-        identity = item.fingerprint()
-        if identity in seen:
-            raise SemanticError("Duplicate observation; cannot establish disjoint samples")
-        seen.add(identity)
+        # A leaf identity is independent of supported presentation-unit conversion.
+        payload = item.to_dict()
+        dimension, multiplier = unit_info(item.type.unit)
+        payload["type"]["unit"] = dimension
+        payload["value"] = str(number(item.value) * multiplier)
+        leaves = set(item.lineage) or {fingerprint(payload)}
+        if leaves & seen:
+            raise SemanticError("Duplicate observation or overlapping aggregation lineage")
+        seen.update(leaves)
+        if partitioned and not item.sample_partitions:
+            raise SemanticError("All inputs must declare sample partitions when any input does")
+        if partitions.intersection(item.sample_partitions):
+            raise SemanticError("Overlapping declared sample partitions")
+        partitions.update(item.sample_partitions)
         result = compare(base, item)
         if not result.compatible:
             raise SemanticError(result.explain(), result)
@@ -100,4 +112,5 @@ def aggregate_mean(metrics: Iterable[Metric], *, disjoint: bool = False) -> Metr
         total += number(item.value) * factor(item.type.unit, base.type.unit) * item.sample_count
         count += item.sample_count
     return Metric(total / count, base.type, base.context, count,
-                  tuple(item.fingerprint() for item in items) + ("assumption:disjoint_samples",))
+                  tuple(item.fingerprint() for item in items) + ("assumption:disjoint_samples",),
+                  sample_partitions=tuple(sorted(partitions)), lineage=tuple(sorted(seen)))

@@ -6,7 +6,7 @@ from enum import Enum
 from fractions import Fraction
 from typing import Any
 
-from .model import ContextState, Metric, Scale, factor, number
+from .model import ContextState, Metric, MetricType, Scale, factor, number
 
 
 class Status(str, Enum):
@@ -73,28 +73,41 @@ class CompatibilityResult:
         return canonical(self.to_dict())
 
 
+def _definition_checks(left: MetricType, right: MetricType) -> tuple[list[Diagnostic], list[Diagnostic], list[Diagnostic], Fraction | None]:
+    incompatible: list[Diagnostic] = []
+    unknown: list[Diagnostic] = []
+    converted: list[Diagnostic] = []
+    for key in ("name", "namespace", "version", "scale", "aggregation", "direction", "required_context", "minimum", "maximum"):
+        a, b = getattr(left, key), getattr(right, key)
+        if a != b:
+            code = "AGGREGATION_MISMATCH" if key == "aggregation" else "METRIC_DEFINITION_MISMATCH"
+            incompatible.append(Diagnostic(code, key, f"{a} vs {b}"))
+    if left.definition_id != right.definition_id:
+        if left.definition_id is None or right.definition_id is None:
+            unknown.append(Diagnostic("DEFINITION_ID_UNKNOWN", "definition_id", "One observation lacks a declared definition identifier"))
+        else:
+            incompatible.append(Diagnostic("DEFINITION_ID_MISMATCH", "definition_id", f"{left.definition_id} vs {right.definition_id}"))
+    if left.aggregation == right.aggregation == "unspecified":
+        unknown.append(Diagnostic("AGGREGATION_UNKNOWN", "aggregation", "Declare the aggregation explicitly (e.g. identity, mean, macro)."))
+    conversion = None
+    try:
+        conversion = factor(right.unit, left.unit)
+        if left.unit != right.unit:
+            if left.scale in (Scale.NOMINAL, Scale.ORDINAL):
+                incompatible.append(Diagnostic("UNSUPPORTED_OPERATION", "unit", "No scale conversion for nominal or ordinal codes"))
+            else:
+                converted.append(Diagnostic("CONVERSION_REQUIRED", "unit", f"{right.unit} to {left.unit}; factor {conversion}"))
+    except ValueError as exc:
+        incompatible.append(Diagnostic("UNIT_INCOMPATIBLE", "unit", str(exc)))
+    return incompatible, unknown, converted, conversion
+
+
 def compare(left: Metric, right: Metric, policy: CompatibilityPolicy | None = None) -> CompatibilityResult:
     policy = policy or STRICT
     if not isinstance(policy, CompatibilityPolicy):
         raise TypeError("Expected CompatibilityPolicy")
-    incompatible, unknown, conditional, converted = [], [], [], []
-    for key in ("name", "namespace", "version", "scale", "aggregation", "direction", "required_context", "minimum", "maximum"):
-        a, b = getattr(left.type, key), getattr(right.type, key)
-        if a != b:
-            code = "AGGREGATION_MISMATCH" if key == "aggregation" else "METRIC_DEFINITION_MISMATCH"
-            incompatible.append(Diagnostic(code, key, f"{a} vs {b}"))
-    if left.type.aggregation == right.type.aggregation == "unspecified":
-        unknown.append(Diagnostic("AGGREGATION_UNKNOWN", "aggregation", "Declare the aggregation explicitly (e.g. identity, mean, macro)."))
-    conversion = None
-    try:
-        conversion = factor(right.type.unit, left.type.unit)
-        if left.type.unit != right.type.unit:
-            if left.type.scale in (Scale.NOMINAL, Scale.ORDINAL):
-                incompatible.append(Diagnostic("UNSUPPORTED_OPERATION", "unit", "No scale conversion for nominal or ordinal codes"))
-            else:
-                converted.append(Diagnostic("CONVERSION_REQUIRED", "unit", f"{right.type.unit} to {left.type.unit}; factor {conversion}"))
-    except ValueError as exc:
-        incompatible.append(Diagnostic("UNIT_INCOMPATIBLE", "unit", str(exc)))
+    incompatible, unknown, converted, conversion = _definition_checks(left.type, right.type)
+    conditional: list[Diagnostic] = []
     a, b = left.context.to_dict(), right.context.to_dict()
     required = set(left.type.required_context) | set(right.type.required_context)
     for key in sorted(a.keys() | b.keys() | required):
