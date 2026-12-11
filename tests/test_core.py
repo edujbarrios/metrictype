@@ -1,6 +1,5 @@
 from dataclasses import FrozenInstanceError, replace
 from fractions import Fraction
-import json
 import pytest
 
 from metrictype import (

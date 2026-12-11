@@ -59,8 +59,9 @@ def change(baseline: Metric, candidate: Metric, operation: str, policy: Compatib
         value = (delta if operation == "relative_change" else y) / x
         unit = "ratio"
     elif operation == "percentage_points":
-        if unit_info(unit)[0] != "ratio" or scale is not Scale.RATIO:
-            raise SemanticError("Percentage points require a ratio-scale proportion", result)
+        if (unit_info(unit)[0] != "ratio" or scale is not Scale.RATIO
+                or baseline.type.minimum != 0 or baseline.type.maximum != 1):
+            raise SemanticError("Percentage points require a declared ratio-scale proportion with bounds [0, 1]", result)
         a, b = x * unit_info(unit)[1], y * unit_info(unit)[1]
         if not (0 <= a <= 1 and 0 <= b <= 1):
             raise SemanticError("Percentage points require proportions in [0, 1]", result)
@@ -85,7 +86,12 @@ def aggregate_mean(metrics: Iterable[Metric], *, disjoint: bool = False) -> Metr
         raise SemanticError("Only arithmetic means on interval/ratio scales are supported")
     total = Fraction(0)
     count = 0
+    seen: set[str] = set()
     for item in items:
+        identity = item.fingerprint()
+        if identity in seen:
+            raise SemanticError("Duplicate observation; cannot establish disjoint samples")
+        seen.add(identity)
         result = compare(base, item)
         if not result.compatible:
             raise SemanticError(result.explain(), result)

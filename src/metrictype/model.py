@@ -8,7 +8,11 @@ from fractions import Fraction
 from hashlib import sha256
 import json
 import re
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
+
+if TYPE_CHECKING:
+    from .compatibility import CompatibilityPolicy, CompatibilityResult
+    from .operations import DerivedValue
 
 Number = int | float | str | Decimal | Fraction
 
@@ -83,8 +87,8 @@ class MetricType:
     name: str
     unit: str = "ratio"
     aggregation: str = "unspecified"
-    direction: Direction = Direction.NONE
-    scale: Scale = Scale.RATIO
+    direction: Direction | str = Direction.NONE
+    scale: Scale | str = Scale.RATIO
     namespace: str = "custom"
     version: str = "1"
     required_context: tuple[str, ...] = ()
@@ -112,7 +116,7 @@ class MetricType:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name, "unit": self.unit, "aggregation": self.aggregation,
-            "direction": self.direction.value, "scale": self.scale.value,
+            "direction": Direction(self.direction).value, "scale": Scale(self.scale).value,
             "namespace": self.namespace, "version": self.version,
             "required_context": list(self.required_context),
             "minimum": None if self.minimum is None else str(self.minimum),
@@ -200,25 +204,25 @@ class Metric:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Metric:
-        data = dict(data)
-        if data.pop("schema_version", None) != "0.1":
+        payload = dict(data)
+        if payload.pop("schema_version", None) != "0.1":
             raise ValueError("Unsupported metric schema version")
-        if not isinstance(data.get("type"), dict) or not isinstance(data.get("context"), dict):
+        if not isinstance(payload.get("type"), dict) or not isinstance(payload.get("context"), dict):
             raise ValueError("type and context objects are required")
-        if not isinstance(data.get("value"), str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", data["value"]):
+        if not isinstance(payload.get("value"), str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", payload["value"]):
             raise ValueError("Serialized value must be an integer or rational string")
         for bound in ("minimum", "maximum"):
-            v = data["type"].get(bound)
+            v = payload["type"].get(bound)
             if v is not None and (not isinstance(v, str) or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?", v)):
                 raise ValueError(f"Serialized {bound} must be an integer or rational string")
-        if "required_context" in data["type"] and not isinstance(data["type"]["required_context"], list):
+        if "required_context" in payload["type"] and not isinstance(payload["type"]["required_context"], list):
             raise ValueError("required_context must be an array")
-        if "provenance" in data and not isinstance(data["provenance"], list):
+        if "provenance" in payload and not isinstance(payload["provenance"], list):
             raise ValueError("provenance must be an array")
-        data["type"] = MetricType(**data["type"])
-        data["context"] = MetricContext(data["context"])
         try:
-            return cls(**data)
+            payload["type"] = MetricType(**payload["type"])
+            payload["context"] = MetricContext(payload["context"])
+            return cls(**payload)
         except TypeError as exc:
             raise ValueError("Invalid metric fields") from exc
 
@@ -239,7 +243,7 @@ class Metric:
     def fingerprint(self) -> str:
         return fingerprint(self.to_dict())
 
-    def compare(self, other: Metric, policy: Any = None) -> Any:
+    def compare(self, other: Metric, policy: CompatibilityPolicy | None = None) -> CompatibilityResult:
         from .compatibility import compare
         return compare(self, other, policy)
 
@@ -247,14 +251,14 @@ class Metric:
         from .operations import convert
         return convert(self, unit)
 
-    def difference(self, other: Metric, policy: Any = None) -> Any:
+    def difference(self, other: Metric, policy: CompatibilityPolicy | None = None) -> DerivedValue:
         from .operations import change
         return change(self, other, "difference", policy)
 
-    def relative_change(self, other: Metric, policy: Any = None) -> Any:
+    def relative_change(self, other: Metric, policy: CompatibilityPolicy | None = None) -> DerivedValue:
         from .operations import change
         return change(self, other, "relative_change", policy)
 
-    def percentage_point_change(self, other: Metric, policy: Any = None) -> Any:
+    def percentage_point_change(self, other: Metric, policy: CompatibilityPolicy | None = None) -> DerivedValue:
         from .operations import change
         return change(self, other, "percentage_points", policy)

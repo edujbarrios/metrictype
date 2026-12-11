@@ -112,9 +112,15 @@ This is a runtime semantic layer, not a static Python type checker, a metrics ca
 ~~~bash
 python -m pip install -e ".[dev]"
 python -m pytest
+python -m ruff check src tests examples benchmarks
+python -m mypy src/metrictype
 python -m build
 python -m twine check dist/*
 ~~~
+
+## Roadmap
+
+Future candidates: explicit derivation rules, richer aggregation contracts, uncertainty propagation, optional pandas/scikit-learn and OpenTelemetry adapters, and cross-language conformance fixtures. These are not implemented features.
 
 ## License
 

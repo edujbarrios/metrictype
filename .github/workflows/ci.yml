@@ -25,9 +25,16 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check src tests examples benchmarks
+      - run: python -m mypy src/metrictype
       - run: python -m pytest --cov=metrictype --cov-report=term-missing
+      - run: python -m pip install -e ".[docs]"
+      - run: python -m mkdocs build --strict
       - run: metrictype --version
       - run: python examples/compare_metrics.py
       - run: python examples/business.py
       - run: python -m build
       - run: python -m twine check dist/*
+      - name: Verify installed wheel in isolated environment
+        run: python scripts/check_wheel.py
+      - run: python benchmarks/benchmark.py

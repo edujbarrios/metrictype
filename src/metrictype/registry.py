@@ -43,6 +43,16 @@ def standard_registry() -> MetricRegistry:
     for name in ("conversion_rate", "customer_retention"):
         registry.register(MetricType(name, aggregation="identity", direction="maximize", namespace="metrictype",
                                      minimum=0, maximum=1, required_context=business))
+    registry.register(MetricType("mean_squared_error", unit="custom_squared", aggregation="mean",
+                                 direction="minimize", namespace="metrictype", minimum=0,
+                                 required_context=ml + ("target_unit",)))
+    registry.register(MetricType("revenue", unit="EUR", aggregation="sum", namespace="metrictype",
+                                 required_context=business))
+    registry.register(MetricType("profit_margin", aggregation="identity", namespace="metrictype",
+                                 required_context=business))
+    registry.register(MetricType("throughput", unit="requests/s", aggregation="mean",
+                                 direction="maximize", namespace="metrictype", minimum=0,
+                                 required_context=performance))
     registry.register(MetricType("count", unit="count", aggregation="count", scale=Scale.ABSOLUTE,
                                  namespace="metrictype", minimum=0, required_context=("population", "protocol")))
     return registry
