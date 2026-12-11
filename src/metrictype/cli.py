@@ -47,19 +47,19 @@ def main(argv: list[str] | None = None) -> int:
             print(files("metrictype").joinpath(f"{args.kind}.schema.json").read_text(encoding="utf-8"))
             return 0
         if args.command == "lint":
-            report = lint_document(
+            lint_report = lint_document(
                 args.metrics.read_text(encoding="utf-8"),
                 baseline=None if args.baseline is None else args.baseline.read_text(encoding="utf-8"),
                 contract=None if args.contract is None else MetricContract.from_json(args.contract.read_text(encoding="utf-8")),
                 policy={"strict": STRICT, "temporal": TEMPORAL, "benchmark": BENCHMARK}[args.policy],
             )
             if args.format == "json":
-                print(report.to_json(args.fail_on))
+                print(lint_report.to_json(args.fail_on))
             elif args.format == "github":
-                print(report.format_github())
+                print(lint_report.format_github())
             else:
-                print(report.format_text())
-            return 1 if report.failed(args.fail_on) else 0
+                print(lint_report.format_text())
+            return 1 if lint_report.failed(args.fail_on) else 0
         if args.command == "compare-collections":
             baseline = MetricCollection.from_json(args.baseline.read_text(encoding="utf-8"))
             candidate = MetricCollection.from_json(args.candidate.read_text(encoding="utf-8"))

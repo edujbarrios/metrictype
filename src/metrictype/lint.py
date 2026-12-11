@@ -131,6 +131,9 @@ def _audit_metric(key: str, metric: Metric, registry: MetricRegistry, stage: str
         except KeyError:
             result.append(_issue(key, "UNKNOWN_DEFINITION", "type", "No matching registered definition", stage))
         else:
+            # A registry without a fixed formula identifier does not forbid a producer ID.
+            if expected.definition_id is None:
+                expected = replace(expected, definition_id=definition.definition_id)
             incompatible, unknown, _, _ = _definition_checks(expected, definition)
             result.extend(_finding(key, d, stage) for d in incompatible + unknown)
             expected_context.update(expected.required_context)
@@ -151,9 +154,9 @@ def _parse(text: str, registry: MetricRegistry, stage: str) -> _Input:
     if compact:
         if set(data) - {"format", "context", "metrics"}:
             raise ValueError("Unexpected compact report fields")
-        shared = MetricContext(data.get("context", {})).to_dict()
         if not isinstance(data.get("context", {}), dict):
             raise ValueError("Shared context must be an object")
+        shared = MetricContext(data.get("context", {})).to_dict()
     elif set(data) == {"schema_version", "metrics"} and data["schema_version"] == "0.1":
         shared = {}
     else:

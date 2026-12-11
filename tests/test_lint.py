@@ -150,3 +150,11 @@ def test_shipped_demo():
     r = lint_document((root / "candidate.json").read_text(), baseline=(root / "baseline.json").read_text())
     assert r.counts() == {"error": 1, "warning": 0, "info": 0}
     assert r.findings[0].code == "AGGREGATION_MISMATCH"
+
+
+def test_formula_ids_are_optional_but_compared():
+    a = compact({"a": row(definition_id="v1")}, CTX)
+    b = compact({"a": row(definition_id="v2")}, CTX)
+    assert not lint_document(a).failed()
+    r = lint_document(b, baseline=a)
+    assert [f.code for f in r.findings] == ["DEFINITION_ID_MISMATCH"]
