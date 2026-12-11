@@ -17,18 +17,20 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     X, y = load_breast_cancer(return_X_y=True)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=.3, random_state=42, stratify=y,
+    train, test = train_test_split(
+        list(range(len(y))), test_size=.3, random_state=42, stratify=y,
     )
+    X_train, X_test, y_train, y_test = X[train], X[test], y[train], y[test]
+    sample_ids = [str(i) for i in test]
     model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
     model.fit(X_train, y_train)
     context = MetricContext(dataset="sklearn-breast-cancer", dataset_version="bundled",
                             split="test", protocol="holdout-v1")
-    baseline = EvaluationRun.from_pipeline(model, X_test, y_test, context=context)
+    baseline = EvaluationRun.from_pipeline(model, X_test, y_test, context=context, sample_ids=sample_ids)
     # A hypothetical eligibility filter changes the evaluated cohort,
     # independent of predictions and correctness.
     selected = [i for i, row in enumerate(X_test) if row[0] >= 12]
-    candidate = EvaluationRun.from_pipeline(model, X_test, y_test, context=context, indices=selected)
+    candidate = EvaluationRun.from_pipeline(model, X_test, y_test, context=context, indices=selected, sample_ids=sample_ids)
     for run in (baseline, candidate):
         run.record("accuracy", accuracy_score)
         run.record("f1", f1_score)

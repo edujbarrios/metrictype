@@ -50,7 +50,10 @@ Keep using scikit-learn functions; replace a call with a small wrapper:
 from sklearn.metrics import accuracy_score
 from metrictype.sklearn import capture_metric
 
-# context is the MetricContext defined above
+from metrictype import MetricContext
+
+context = MetricContext(dataset="demo", dataset_version="1",
+                        split="test", protocol="binary-v1")
 before = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
                         context=context)
 after = capture_metric(accuracy_score, [0, 0, 1, 1], [0, 1, 1, 1],
@@ -76,7 +79,7 @@ python examples/selection_drift.py --output reports
 metrictype diff reports/baseline.json reports/candidate.json
 ~~~
 
-This demo trains a real model on sklearn's bundled breast-cancer dataset and compares two evaluation cohorts without changing the model. The diff groups shared changes across metrics and keeps raw score changes separate from semantic compatibility.
+This demo trains a real model on sklearn's bundled breast-cancer dataset and compares two evaluation cohorts without changing the model. The diff groups shared changes across metrics and keeps score changes separate from semantic compatibility. Text output includes sample counts, rounded values and shortened hashes; JSON preserves exact values and full hashes.
 
 ## What it captures today
 

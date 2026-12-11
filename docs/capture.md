@@ -73,7 +73,7 @@ for run in (a, b):
 print(diff_evaluations(a.report(), b.report()).explain())
 ~~~
 
-Use evaluation_fingerprint(report) for a deterministic hash of metric keys, definitions, context and sample counts, excluding observed values. This identifies the recorded representation, not complete equivalence. diff_evaluations groups lint findings by stage, code, field and message, listing all affected metrics. Raw observed values are reported separately without interpreting incompatible differences as improvement. CLI: metrictype diff baseline.json candidate.json [--json]. Exit codes: 0 passes default lint policy, 1 requires review, 2 invalid input.
+Use evaluation_fingerprint(report) for a deterministic hash of metric keys, definitions, context and sample counts, excluding observed values. This identifies the recorded representation, not complete equivalence. diff_evaluations groups lint findings by stage, code, field and message, listing all affected metrics. Observed values and sample counts are reported separately without interpreting incompatible differences as improvement. Text output rounds non-terminating or long values to eight significant decimal digits (marked with ~ when inexact) and abbreviates changed SHA-256 digests when distinguishable. JSON retains exact rational values and full digests. CLI: metrictype diff baseline.json candidate.json [--json]. Exit codes: 0 passes default lint policy, 1 requires review, 2 invalid input.
 
 The runnable examples/selection_drift.py uses a fitted real classifier and a feature-based evaluation cohort change. No data downloads are needed.
 

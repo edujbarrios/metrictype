@@ -145,3 +145,20 @@ def test_pipeline_config_and_prediction(monkeypatch, backend):
     pipe.predict = changed
     with pytest.raises(ValueError, match="changed during predict"):
         EvaluationRun.from_pipeline(pipe, None, Y, context=CTX)
+
+
+
+def test_diff_human_values_and_exact_json():
+    from metrictype import Metric, MetricCollection, MetricType
+    from metrictype.diff import _display_change
+    t = MetricType("custom", aggregation="mean")
+    a = MetricCollection({"x": Metric("1/3", t, CTX, sample_count=3)})
+    b = MetricCollection({"x": Metric(1, t, CTX)})
+    report = diff_evaluations(a, b)
+    assert "~0.33333333 ratio (n=3) -> 1 ratio (n=?)" in report.explain()
+    assert report.to_dict()["values"][0]["baseline"]["value"] == "1/3"
+    left = "a" * 64
+    right = "a" * 30 + "b" + "a" * 33
+    message = f"{left} vs {right}"
+    assert _display_change({"field": "capture.test_sha256", "message": message}) == message
+    assert _display_change({"field": "capture.test_sha256", "message": "unknown"}) == "unknown"

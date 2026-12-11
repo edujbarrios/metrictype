@@ -42,11 +42,12 @@ def test_real_zero_division():
 def test_readme_capture_output(tmp_path):
     root = Path(__file__).resolve().parents[1]
     text = (root / "README.md").read_text(encoding="utf-8")
-    example = re.search(r"~~~python\n(.*?)\n~~~\s*\n~~~text\n(.*?)\n~~~", text, re.S)
-    assert example is not None
-    run = subprocess.run([sys.executable, "-c", example.group(1)], cwd=tmp_path,
-                         capture_output=True, text=True, check=True)
-    assert run.stdout.strip() == example.group(2).strip()
+    examples = re.findall(r"~~~python\n(.*?)\n~~~\s*\n~~~text\n(.*?)\n~~~", text, re.S)
+    assert len(examples) == 2
+    for code, expected in examples:
+        run = subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
+                             capture_output=True, text=True, check=True)
+        assert run.stdout.strip() == expected.strip()
     subprocess.run([sys.executable, str(root / "examples/captured_drift.py"), "--output", str(tmp_path)], check=True)
     run = subprocess.run([sys.executable, "-m", "metrictype", "lint", str(tmp_path / "candidate.json"),
                           "--baseline", str(tmp_path / "baseline.json")], capture_output=True, text=True)
