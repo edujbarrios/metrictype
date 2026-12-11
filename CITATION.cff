@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use MetricType, please cite this software."
+title: MetricType
+type: software
+authors:
+  - family-names: Barrios
+    given-names: Eduardo J.
+repository-code: "https://github.com/edujbarrios/metrictype"
+license: Apache-2.0
+version: 0.1.0

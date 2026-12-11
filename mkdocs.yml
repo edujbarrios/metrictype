@@ -1,0 +1,6 @@
+site_name: MetricType
+repo_url: https://github.com/edujbarrios/metrictype
+nav:
+  - Overview: index.md
+  - Specification: specification.md
+  - Prior art: prior-art.md
